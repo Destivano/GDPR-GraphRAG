@@ -4,90 +4,277 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EU AI law assistant</title>
+<meta name="color-scheme" content="light dark">
 <style>
-  :root { --ink: #1d2b36; --muted: #5b6b76; --line: #d8dfe4; --accent: #1f7a63; --soft: #eef5f2; }
-  body { font-family: system-ui, "Segoe UI", Arial, sans-serif; max-width: 780px; margin: 0 auto; padding: 0 16px 48px; color: var(--ink); }
-  .banner { background: var(--soft); border-bottom: 1px solid var(--line); padding: 8px 16px; margin: 0 -16px 24px; font-size: .85rem; color: var(--muted); }
-  h1 { font-size: 1.4rem; margin-bottom: 4px; }
-  .privacy { color: #8a4b00; font-size: .85rem; margin: 0 0 16px; }
-  form { display: flex; gap: 8px; }
-  input { flex: 1; padding: 10px; font-size: 1rem; border: 1px solid #b9c4cc; border-radius: 6px; }
-  button { padding: 10px 18px; font-size: 1rem; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
-  button:disabled { background: #8aa; cursor: wait; }
-  #answer { white-space: pre-wrap; line-height: 1.55; margin-top: 24px; }
-  .cite { color: var(--accent); background: var(--soft); border: 0; padding: 0 3px; font: inherit; font-size: .9em; border-radius: 3px; cursor: pointer; }
-  #source { display: none; margin-top: 16px; border-left: 3px solid var(--accent); padding: 8px 12px; background: #fafbfc; white-space: pre-wrap; font-size: .9rem; }
-  #source b { display: block; margin-bottom: 4px; }
-  .notice { color: var(--muted); font-size: .85rem; margin-top: 20px; border-top: 1px solid var(--line); padding-top: 8px; }
+  :root {
+    --bg: #f5f7fb; --card: #ffffff; --ink: #14213d; --muted: #5d6b82; --line: #e2e7f0;
+    --accent: #2a52be; --accent-ink: #ffffff; --accent-soft: #e9eefc; --gold: #f4c542;
+    --warn-bg: #fff7e6; --warn-ink: #8a5a00; --err-bg: #fdecec; --err-ink: #a12b2b;
+    --shadow: 0 1px 2px rgba(20, 33, 61, .06), 0 8px 24px rgba(20, 33, 61, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1424; --card: #161e31; --ink: #e6ebf5; --muted: #9aa6bd; --line: #26314a;
+      --accent: #7c9cff; --accent-ink: #0e1424; --accent-soft: #1e2a4a; --gold: #f4c542;
+      --warn-bg: #2a2412; --warn-ink: #f0c66b; --err-bg: #3a1c1f; --err-ink: #ff9b9b;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+
+  header { background: linear-gradient(135deg, #10275e 0%, #1f3f91 100%); color: #fff; padding: 40px 20px 72px; }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: .85rem; letter-spacing: .08em;
+           text-transform: uppercase; opacity: .85; }
+  .stars { width: 22px; height: 22px; }
+  h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.2; margin: 12px 0 8px; }
+  .lead { margin: 0; opacity: .85; max-width: 600px; }
+  .versions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; min-height: 28px; }
+  .chip-v { font-size: .78rem; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .12);
+            border: 1px solid rgba(255, 255, 255, .2); }
+
+  main { padding: 0 20px 48px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  .ask { margin-top: -44px; padding: 18px; }
+  form { display: flex; gap: 10px; }
+  .field { flex: 1; position: relative; }
+  input { width: 100%; padding: 14px 16px; font: inherit; color: var(--ink); background: var(--bg);
+          border: 1px solid var(--line); border-radius: 10px; outline: none; transition: border-color .15s, box-shadow .15s; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  button.go { padding: 0 22px; font: inherit; font-weight: 600; border: 0; border-radius: 10px;
+              background: var(--accent); color: var(--accent-ink); cursor: pointer; transition: filter .15s, transform .05s; }
+  button.go:hover { filter: brightness(1.08); }
+  button.go:active { transform: translateY(1px); }
+  button.go:disabled { opacity: .6; cursor: wait; }
+  .meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px;
+          font-size: .8rem; color: var(--muted); }
+  .privacy { display: flex; align-items: center; gap: 6px; color: var(--warn-ink); }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .example { font: inherit; font-size: .85rem; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+             color: var(--accent); background: var(--accent-soft); border: 1px solid transparent; }
+  .example:hover { border-color: var(--accent); }
+
+  #result { margin-top: 20px; padding: 24px 28px; display: none; }
+  #result.show { display: block; animation: rise .25s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .result-head { display: flex; align-items: center; gap: 8px; font-size: .8rem; font-weight: 600; letter-spacing: .06em;
+                 text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  #answer h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  #answer h3:first-child { margin-top: 4px; }
+  #answer p { margin: 0 0 12px; }
+  #answer ul, #answer ol { margin: 0 0 12px; padding-left: 22px; }
+  #answer li { margin: 4px 0; }
+  #answer.refused { color: var(--muted); }
+  #answer.error { color: var(--err-ink); background: var(--err-bg); padding: 12px 14px; border-radius: 10px; }
+  .cite { display: inline-block; font: inherit; font-size: .78rem; font-weight: 600; line-height: 1.5; margin: 0 2px;
+          padding: 1px 8px; border-radius: 999px; color: var(--accent); background: var(--accent-soft);
+          border: 1px solid transparent; cursor: pointer; vertical-align: 1px; white-space: nowrap; }
+  .cite:hover, .cite.active { border-color: var(--accent); }
+
+  .loading { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+  .dots span { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%;
+               background: var(--accent); animation: blink 1.2s infinite ease-in-out; }
+  .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+
+  #source { display: none; margin-top: 20px; padding: 16px 18px; border-left: 4px solid var(--gold);
+            background: var(--bg); border-radius: 10px; font-size: .92rem; }
+  #source.show { display: block; animation: rise .2s ease-out; }
+  .source-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .source-head span { font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .close { font: inherit; font-size: 1.1rem; line-height: 1; border: 0; background: none; color: var(--muted); cursor: pointer; }
+  .src { margin-top: 10px; }
+  .src b { display: block; }
+  .src p { margin: 4px 0 0; white-space: pre-wrap; }
+
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 0 20px 32px; }
+  @media (max-width: 560px) {
+    form { flex-direction: column; } button.go { padding: 12px; }
+    .meta { flex-direction: column; align-items: flex-start; } #result { padding: 20px; }
+  }
 </style>
 </head>
 <body>
-<div class="banner" id="banner">Law texts: loading version dates…</div>
-<h1>Ask about the GDPR or the EU AI Act</h1>
-<p class="privacy">Do not enter personal data: questions are processed by an AI provider outside the EU.</p>
-<form id="ask">
-  <input id="q" maxlength="500" placeholder="e.g. When is a data protection impact assessment required?" required>
-  <button id="go">Ask</button>
-</form>
-<div id="answer"></div>
-<div id="source"></div>
-<div class="notice" id="notice">This is information about the law texts, not legal advice.</div>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg class="stars" viewBox="0 0 24 24" aria-hidden="true"><g fill="#f4c542">
+        <circle cx="12" cy="3" r="1.3"/><circle cx="16.5" cy="4.2" r="1.3"/><circle cx="19.8" cy="7.5" r="1.3"/>
+        <circle cx="21" cy="12" r="1.3"/><circle cx="19.8" cy="16.5" r="1.3"/><circle cx="16.5" cy="19.8" r="1.3"/>
+        <circle cx="12" cy="21" r="1.3"/><circle cx="7.5" cy="19.8" r="1.3"/><circle cx="4.2" cy="16.5" r="1.3"/>
+        <circle cx="3" cy="12" r="1.3"/><circle cx="4.2" cy="7.5" r="1.3"/><circle cx="7.5" cy="4.2" r="1.3"/></g></svg>
+      EU AI law assistant
+    </div>
+    <h1>Ask about the GDPR or the EU AI Act</h1>
+    <p class="lead">Answers come from the official law texts, with every claim linked to the article it comes from.</p>
+    <div class="versions" id="versions"><span class="chip-v">Loading law text versions…</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="card ask">
+      <form id="ask">
+        <div class="field">
+          <input id="q" maxlength="500" autocomplete="off" required
+                 placeholder="e.g. When is a data protection impact assessment required?" aria-label="Your question">
+        </div>
+        <button class="go" id="go">Ask</button>
+      </form>
+      <div class="meta">
+        <span class="privacy">⚠ Do not enter personal data: questions are processed by an AI provider outside the EU.</span>
+        <span id="count">0 / 500</span>
+      </div>
+      <div class="examples" id="examples"></div>
+    </section>
+
+    <section class="card" id="result" aria-live="polite">
+      <div class="result-head">Answer</div>
+      <div id="answer"></div>
+      <div id="source"></div>
+    </section>
+  </div>
+</main>
+
+<footer id="notice">This is information about the law texts, not legal advice.</footer>
+
 <script src="config.js"></script>
 <script>
 const API = window.API_URL;
 const $ = (id) => document.getElementById(id);
 let sources = {};
 
+const EXAMPLES = [
+  'When must a personal data breach be notified?',
+  'What rules apply to general-purpose AI models?',
+  'When is a data protection impact assessment required?',
+  'Which AI practices are prohibited?',
+];
+for (const q of EXAMPLES) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'example'; b.textContent = q;
+  b.onclick = () => { $('q').value = q; updateCount(); $('ask').requestSubmit(); };
+  $('examples').append(b);
+}
+
+function updateCount() { $('count').textContent = `${$('q').value.length} / 500`; }
+$('q').addEventListener('input', updateCount);
+
 function showVersions(v) {
   if (!v) return;
-  $('banner').textContent = 'Law texts used: ' + Object.entries(v).map(([k, d]) => `${k} (version of ${d})`).join(' · ');
+  const box = $('versions');
+  box.textContent = '';
+  for (const [k, d] of Object.entries(v)) {
+    const c = document.createElement('span');
+    c.className = 'chip-v'; c.textContent = `${k} · version of ${d}`;
+    box.append(c);
+  }
 }
-fetch(API).then(r => r.json()).then(d => showVersions(d.versions)).catch(() => { $('banner').textContent = 'Law texts: GDPR, AI Act'; });
+fetch(API).then(r => r.json()).then(d => showVersions(d.versions))
+  .catch(() => { $('versions').innerHTML = '<span class="chip-v">GDPR · AI Act</span>'; });
 
-// Turn [GDPR Art. 35(3)(c)] into buttons that show the exact text that was sent to the AI (item 15).
-function render(answer) {
-  const out = $('answer');
-  out.textContent = '';
+// ---- Answer rendering. The model writes light Markdown; it is built with DOM nodes, never innerHTML,
+// so nothing in an answer can run as code on the page.
+const CITE = /\[([^\[\]]*(?:GDPR|AI Act)\s+Art\.[^\[\]]*)\]/g;
+
+function addCites(parent, text) {          // [GDPR Art. 35(3)(c); GDPR Art. 36] -> one pill per reference
   let last = 0;
-  for (const m of answer.matchAll(/\[([^\[\]]*(?:GDPR|AI Act)\s+Art\.[^\[\]]*)\]/g)) {
-    out.append(answer.slice(last, m.index));
-    m[1].split(';').map(s => s.trim()).forEach((label, i) => {
+  for (const m of text.matchAll(CITE)) {
+    parent.append(text.slice(last, m.index));
+    for (const label of m[1].split(';').map(s => s.trim()).filter(Boolean)) {
       const b = document.createElement('button');
-      b.className = 'cite'; b.type = 'button'; b.textContent = (i ? '' : '[') + label + (i === m[1].split(';').length - 1 ? ']' : ';');
-      b.onclick = () => showSource(label);
-      out.append(b);
-    });
+      b.type = 'button'; b.className = 'cite'; b.textContent = label;
+      b.onclick = () => showSource(label, b);
+      parent.append(b);
+    }
     last = m.index + m[0].length;
   }
-  out.append(answer.slice(last));
+  parent.append(text.slice(last));
 }
 
-function showSource(label) {
-  const exact = sources[label] ? [[label, sources[label]]] : Object.entries(sources).filter(([k]) => k.startsWith(label + '('));
+function addInline(parent, text) {         // **bold** and citations
+  text.split(/\*\*(.+?)\*\*/g).forEach((part, i) => {
+    if (i % 2) { const s = document.createElement('strong'); addCites(s, part); parent.append(s); }
+    else addCites(parent, part);
+  });
+}
+
+function render(answer) {
+  const out = $('answer');
+  out.textContent = ''; out.className = '';
+  let para = null, list = null;
+  const close = () => { para = null; list = null; };
+  for (const raw of answer.replace(/\r/g, '').split('\n')) {
+    const line = raw.trim();
+    if (!line) { close(); continue; }
+    const heading = line.match(/^#{1,6}\s+(.*)$/) || line.match(/^\*\*([^*]+)\*\*:?$/);
+    const bullet = line.match(/^[-*•]\s+(.*)$/);
+    const numbered = line.match(/^\d+[.)]\s+(.*)$/);
+    if (heading) {
+      close(); const h = document.createElement('h3'); addInline(h, heading[1]); out.append(h);
+    } else if (bullet || numbered) {
+      const tag = bullet ? 'UL' : 'OL';
+      if (!list || list.tagName !== tag) { para = null; list = document.createElement(tag); out.append(list); }
+      const li = document.createElement('li'); addInline(li, (bullet || numbered)[1]); list.append(li);
+    } else {
+      list = null;
+      if (para) para.append(document.createElement('br'));
+      else { para = document.createElement('p'); out.append(para); }
+      addInline(para, line);
+    }
+  }
+}
+
+function showSource(label, btn) {
+  document.querySelectorAll('.cite.active').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const exact = sources[label] ? [[label, sources[label]]]
+              : Object.entries(sources).filter(([k]) => k.startsWith(label + '('));
   const box = $('source');
   box.textContent = '';
+  const head = document.createElement('div'); head.className = 'source-head';
+  const t = document.createElement('span'); t.textContent = 'Text sent to the AI';
+  const x = document.createElement('button'); x.className = 'close'; x.type = 'button'; x.textContent = '×';
+  x.setAttribute('aria-label', 'Close source');
+  x.onclick = () => { box.classList.remove('show'); btn.classList.remove('active'); };
+  head.append(t, x); box.append(head);
   for (const [k, s] of exact) {
-    const b = document.createElement('b'); b.textContent = `${k} – ${s.title}`;
-    box.append(b, document.createTextNode(s.text + '\n\n'));
+    const d = document.createElement('div'); d.className = 'src';
+    const b = document.createElement('b'); b.textContent = s.title ? `${k} – ${s.title}` : k;
+    const p = document.createElement('p'); p.textContent = s.text;
+    d.append(b, p); box.append(d);
   }
-  if (!exact.length) box.textContent = 'Source text not available for ' + label;
-  box.style.display = 'block';
+  if (!exact.length) { const p = document.createElement('p'); p.textContent = 'Source text not available for ' + label; box.append(p); }
+  box.classList.add('show');
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function loading() {
+  const out = $('answer');
+  out.className = ''; out.innerHTML = '<div class="loading"><span class="dots"><span></span><span></span><span></span></span>Searching the law texts…</div>';
 }
 
 $('ask').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const q = $('q').value.trim();
-  $('go').disabled = true; $('answer').textContent = 'Searching the law texts…'; $('source').style.display = 'none';
+  if (!q) return;
+  $('go').disabled = true; $('source').classList.remove('show');
+  $('result').classList.add('show'); loading();
   try {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || ('error ' + r.status));
     sources = data.sources || {};
     render(data.answer);
+    if (data.refused) $('answer').className = 'refused';
     showVersions(data.versions);
     if (data.notice) $('notice').textContent = data.notice;
   } catch (e) {
-    $('answer').textContent = e.message.startsWith('Failed to fetch') ? 'Could not reach the service. Please try again later.' : e.message;
+    const out = $('answer');
+    out.className = 'error';
+    out.textContent = (e.message || '').startsWith('Failed to fetch') ? 'Could not reach the service. Please try again later.' : e.message;
   } finally { $('go').disabled = false; }
 });
 </script>
