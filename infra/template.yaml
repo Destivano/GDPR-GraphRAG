@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  EU AI law GraphRAG assistant (Paris region). Lambda (zip from S3, Python 3.12) + public function URL (CORS: GitHub Pages only),
+  DynamoDB per-IP counter, IAM role reading only /graphrag/* parameters, 30-day logs, 1 USD budget alert.
+  The four SecureString parameters are created by deploy.ps1 (CloudFormation cannot create SecureStrings).
+
+Parameters:
+  CodeBucket:
+    Type: String
+    Description: S3 bucket (same region) holding the zip built by lambda/package.py
+  CodeKey:
+    Type: String
+    Description: Key of the zip in that bucket, e.g. graphrag-lambda-20261213-1.zip (a new key = a new deployment)
+  AllowedOrigin:
+    Type: String
+    Description: Your GitHub Pages origin, e.g. https://yourname.github.io (no path, no trailing slash)
+    AllowedPattern: '^https://[a-zA-Z0-9.-]+$'
+  BudgetEmail:
+    Type: String
+    Description: Email address for the AWS Budgets alert
+  ParamPrefix:
+    Type: String
+    Default: /graphrag/
+  LlmBaseUrl:
+    Type: String
+    Default: https://api.commandcode.ai/provider/v1
+  LlmModel:
+    Type: String
+    Default: Qwen/Qwen3.8-27B
+
+Resources:
+  # item 2: per-IP counter; items expire by themselves (TTL), pay per request = free tier
+  RateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: pk, AttributeType: S}]
+      KeySchema: [{AttributeName: pk, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+
+  # item 17: 30-day retention
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/graphrag-assistant
+      RetentionInDays: 30
+
+  # item 1: the role can read only its own parameters, write its own logs and update its own counter table
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: graphrag-least-privilege
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ParamPrefix}*
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt RateTable.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub ${LogGroup.Arn}:*
+
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: LogGroup
+    Properties:
+      FunctionName: graphrag-assistant
+      Runtime: python3.12
+      Handler: app.handler
+      Code: {S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey}
+      Role: !GetAtt Role.Arn
+      MemorySize: 1024
+      Timeout: 60
+      Architectures: [x86_64]
+      Environment:
+        Variables:
+          PARAM_PREFIX: !Ref ParamPrefix
+          RATE_TABLE: !Ref RateTable
+          LLM_BASE_URL: !Ref LlmBaseUrl
+          LLM_MODEL: !Ref LlmModel
+
+  # items 2 + 3: CORS lets only the GitHub Pages site call it from a browser
+  FunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !Ref Function
+      AuthType: NONE
+      Cors:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowMethods: [GET, POST]
+        AllowHeaders: [content-type]
+        MaxAge: 3600
+
+  # A public (NONE) function URL needs both permissions; the second one only through the URL
+  UrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+  # item 4: email at 1 USD actual and at 1 USD forecast
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: graphrag-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: 1, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref BudgetEmail}]
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref BudgetEmail}]
+
+Outputs:
+  FunctionUrl:
+    Description: Paste this into web/config.js
+    Value: !GetAtt FunctionUrl.FunctionUrl

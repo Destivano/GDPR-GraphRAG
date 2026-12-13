@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EU AI law assistant</title>
+<style>
+  :root { --ink: #1d2b36; --muted: #5b6b76; --line: #d8dfe4; --accent: #1f7a63; --soft: #eef5f2; }
+  body { font-family: system-ui, "Segoe UI", Arial, sans-serif; max-width: 780px; margin: 0 auto; padding: 0 16px 48px; color: var(--ink); }
+  .banner { background: var(--soft); border-bottom: 1px solid var(--line); padding: 8px 16px; margin: 0 -16px 24px; font-size: .85rem; color: var(--muted); }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  .privacy { color: #8a4b00; font-size: .85rem; margin: 0 0 16px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; padding: 10px; font-size: 1rem; border: 1px solid #b9c4cc; border-radius: 6px; }
+  button { padding: 10px 18px; font-size: 1rem; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { background: #8aa; cursor: wait; }
+  #answer { white-space: pre-wrap; line-height: 1.55; margin-top: 24px; }
+  .cite { color: var(--accent); background: var(--soft); border: 0; padding: 0 3px; font: inherit; font-size: .9em; border-radius: 3px; cursor: pointer; }
+  #source { display: none; margin-top: 16px; border-left: 3px solid var(--accent); padding: 8px 12px; background: #fafbfc; white-space: pre-wrap; font-size: .9rem; }
+  #source b { display: block; margin-bottom: 4px; }
+  .notice { color: var(--muted); font-size: .85rem; margin-top: 20px; border-top: 1px solid var(--line); padding-top: 8px; }
+</style>
+</head>
+<body>
+<div class="banner" id="banner">Law texts: loading version dates…</div>
+<h1>Ask about the GDPR or the EU AI Act</h1>
+<p class="privacy">Do not enter personal data: questions are processed by an AI provider outside the EU.</p>
+<form id="ask">
+  <input id="q" maxlength="500" placeholder="e.g. When is a data protection impact assessment required?" required>
+  <button id="go">Ask</button>
+</form>
+<div id="answer"></div>
+<div id="source"></div>
+<div class="notice" id="notice">This is information about the law texts, not legal advice.</div>
+<script src="config.js"></script>
+<script>
+const API = window.API_URL;
+const $ = (id) => document.getElementById(id);
+let sources = {};
+
+function showVersions(v) {
+  if (!v) return;
+  $('banner').textContent = 'Law texts used: ' + Object.entries(v).map(([k, d]) => `${k} (version of ${d})`).join(' · ');
+}
+fetch(API).then(r => r.json()).then(d => showVersions(d.versions)).catch(() => { $('banner').textContent = 'Law texts: GDPR, AI Act'; });
+
+// Turn [GDPR Art. 35(3)(c)] into buttons that show the exact text that was sent to the AI (item 15).
+function render(answer) {
+  const out = $('answer');
+  out.textContent = '';
+  let last = 0;
+  for (const m of answer.matchAll(/\[([^\[\]]*(?:GDPR|AI Act)\s+Art\.[^\[\]]*)\]/g)) {
+    out.append(answer.slice(last, m.index));
+    m[1].split(';').map(s => s.trim()).forEach((label, i) => {
+      const b = document.createElement('button');
+      b.className = 'cite'; b.type = 'button'; b.textContent = (i ? '' : '[') + label + (i === m[1].split(';').length - 1 ? ']' : ';');
+      b.onclick = () => showSource(label);
+      out.append(b);
+    });
+    last = m.index + m[0].length;
+  }
+  out.append(answer.slice(last));
+}
+
+function showSource(label) {
+  const exact = sources[label] ? [[label, sources[label]]] : Object.entries(sources).filter(([k]) => k.startsWith(label + '('));
+  const box = $('source');
+  box.textContent = '';
+  for (const [k, s] of exact) {
+    const b = document.createElement('b'); b.textContent = `${k} – ${s.title}`;
+    box.append(b, document.createTextNode(s.text + '\n\n'));
+  }
+  if (!exact.length) box.textContent = 'Source text not available for ' + label;
+  box.style.display = 'block';
+}
+
+$('ask').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const q = $('q').value.trim();
+  $('go').disabled = true; $('answer').textContent = 'Searching the law texts…'; $('source').style.display = 'none';
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || ('error ' + r.status));
+    sources = data.sources || {};
+    render(data.answer);
+    showVersions(data.versions);
+    if (data.notice) $('notice').textContent = data.notice;
+  } catch (e) {
+    $('answer').textContent = e.message.startsWith('Failed to fetch') ? 'Could not reach the service. Please try again later.' : e.message;
+  } finally { $('go').disabled = false; }
+});
+</script>
+</body>
+</html>
