@@ -180,7 +180,8 @@ def answer(question, request_id='local'):
     sources = {i['id']: {'article': i['article_id'], 'title': i.get('article_title') or '',
                          'text': (f"{i['parent_text']}\n{i['text']}" if i.get('parent_text') else i['text'])}
                for i in items}
-    return {'answer': text, 'sources': sources, 'notice': NOTICE, 'versions': versions(), 'refused': info['refused']}
+    return {'answer': text, 'sources': sources, 'notice': NOTICE, 'versions': versions(), 'refused': info['refused'],
+            'trace': info['trace']}
 
 
 _versions = None

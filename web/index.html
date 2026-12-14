@@ -89,6 +89,77 @@
   .src b { display: block; }
   .src p { margin: 4px 0 0; white-space: pre-wrap; }
 
+  /* ---- How the context was built */
+  details.trace { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 14px; }
+  details.trace summary { cursor: pointer; font-weight: 600; font-size: .92rem; color: var(--ink); list-style: none;
+                          display: flex; align-items: center; gap: 8px; }
+  details.trace summary::-webkit-details-marker { display: none; }
+  details.trace summary::before { content: '▸'; color: var(--muted); transition: transform .15s; }
+  details.trace[open] summary::before { transform: rotate(90deg); }
+  details.trace summary small { font-weight: 400; color: var(--muted); }
+  .steps { margin: 12px 0 0; padding-left: 20px; font-size: .9rem; }
+  .steps li { margin: 3px 0; }
+  .graph { position: relative; height: 660px; border-radius: 12px; overflow: hidden; margin-top: 14px;
+           background: radial-gradient(ellipse at center, #111a2e 0%, #0a0f1c 100%); border: 1px solid #1e293b;
+           color: #cbd5e1; user-select: none; touch-action: none; }
+  .graph svg { display: block; cursor: grab; }
+  .graph svg:active { cursor: grabbing; }
+  .g-head { position: absolute; top: 10px; left: 14px; right: 64px; overflow: hidden; white-space: nowrap; display: flex; gap: 12px; align-items: baseline; pointer-events: none; }
+  .g-head b { font-size: .72rem; letter-spacing: .18em; color: #7dd3fc; }
+  .g-head span { font-size: .72rem; color: #64748b; }
+  .g-reset { position: absolute; top: 8px; right: 10px; font: inherit; font-size: .75rem; color: #cbd5e1; cursor: pointer;
+             background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 3px 10px; }
+  .g-reset:hover { border-color: #7dd3fc; }
+  .g-legend { position: absolute; left: 10px; bottom: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+  .g-legend span { font-size: .7rem; color: #cbd5e1; background: rgba(15, 23, 42, .85); border: 1px solid #334155;
+                   border-radius: 6px; padding: 2px 8px; }
+  .g-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .g-line { stroke: #3b82f6; stroke-opacity: .55; stroke-width: 1.2; transition: stroke-opacity .15s; }
+  .g-line.structure { stroke-opacity: .3; }
+  .g-line.similar { stroke-dasharray: 4 3; }
+  .g-n { cursor: grab; transition: opacity .15s; }
+  .g-n.click { cursor: pointer; }
+  .g-dot { stroke: rgba(255, 255, 255, .25); stroke-width: 1; }
+  .g-glow { opacity: .14; }
+  .g-n:hover .g-glow, .g-n.hot .g-glow { opacity: .35; }
+  .g-n.out { opacity: .4; }
+  .g-label { font-size: 10px; fill: #94a3b8; paint-order: stroke; stroke: #0a0f1c; stroke-width: 3px; pointer-events: none; }
+  .g-label.hub { fill: #e2e8f0; font-weight: 600; }
+  .g-badge { font-size: 8.5px; font-weight: 700; fill: #0a0f1c; pointer-events: none; }
+  svg.focus .g-n:not(.hot) { opacity: .25; }
+  svg.focus .g-line { stroke-opacity: .08; }
+  svg.focus .g-line.hot { stroke: #93c5fd; stroke-opacity: .95; stroke-width: 1.8; }
+  .g-tip { position: absolute; display: none; max-width: 240px; pointer-events: none; font-size: .78rem; line-height: 1.4;
+           background: rgba(15, 23, 42, .95); border: 1px solid #334155; border-radius: 8px; padding: 8px 10px; }
+  .g-tip.show { display: block; }
+  .g-tip .b { font-weight: 700; color: #f8fafc; }
+  .g-tip .k { color: #94a3b8; }
+  .g-tip .n { color: #fbbf24; margin-top: 4px; }
+  /* the walk */
+  .g-walk { position: absolute; top: 34px; left: 12px; display: flex; align-items: center; gap: 6px; }
+  .g-walk button { font: inherit; font-size: .75rem; color: #e2e8f0; cursor: pointer; background: #1e293b;
+                   border: 1px solid #334155; border-radius: 6px; padding: 3px 9px; }
+  .g-walk button:hover:not(:disabled) { border-color: #7dd3fc; }
+  .g-walk button:disabled { opacity: .35; cursor: default; }
+  .g-count { font-size: .72rem; color: #64748b; margin-left: 4px; }
+  .g-cap { position: absolute; top: 64px; left: 12px; max-width: min(430px, calc(100% - 24px)); pointer-events: none;
+           background: rgba(15, 23, 42, .92); border: 1px solid #334155; border-left: 3px solid #fde68a; border-radius: 8px;
+           padding: 8px 11px; font-size: .8rem; line-height: 1.45; color: #cbd5e1; }
+  .g-cap b { display: block; color: #fde68a; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
+  .g-n.dim { opacity: .07; }
+  .g-line.dim { opacity: .05; }
+  .g-line.walked { stroke: #7dd3fc; stroke-opacity: .85; stroke-width: 1.7; }
+  .g-line.new { stroke: #fde68a; stroke-opacity: 1; stroke-width: 2.4; stroke-dasharray: 7 5; animation: flow .7s linear infinite; }
+  .g-line.new.rev { animation-direction: reverse; }
+  @keyframes flow { to { stroke-dashoffset: -12; } }
+  .g-n.new .g-glow { opacity: .55; animation: pulse 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes pulse { 50% { opacity: .2; transform: scale(1.35); } }
+  .g-n.ctx .g-dot { stroke: #fde68a; stroke-width: 3; }
+  @media (max-width: 560px) { .graph { height: 580px; } .g-head span { display: none; } }
+  .notes { margin: 10px 0 0; padding: 0; list-style: none; font-size: .82rem; color: var(--muted); }
+  .notes li { margin: 3px 0; }
+  .notes b { color: var(--ink); font-weight: 600; }
+
   footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 0 20px 32px; }
   @media (max-width: 560px) {
     form { flex-direction: column; } button.go { padding: 12px; }
@@ -133,6 +204,12 @@
     <section class="card" id="result" aria-live="polite">
       <div class="result-head">Answer</div>
       <div id="answer"></div>
+      <details class="trace" id="trace" hidden>
+        <summary>How the context was built <small id="trace-sum"></small></summary>
+        <ol class="steps" id="trace-steps"></ol>
+        <div class="graph" id="trace-graph"></div>
+        <ul class="notes" id="trace-notes"></ul>
+      </details>
       <div id="source"></div>
     </section>
   </div>
@@ -229,7 +306,7 @@ function render(answer) {
 
 function showSource(label, btn) {
   document.querySelectorAll('.cite.active').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
+  if (btn) btn.classList.add('active');
   const exact = sources[label] ? [[label, sources[label]]]
               : Object.entries(sources).filter(([k]) => k.startsWith(label + '('));
   const box = $('source');
@@ -238,7 +315,7 @@ function showSource(label, btn) {
   const t = document.createElement('span'); t.textContent = 'Text sent to the AI';
   const x = document.createElement('button'); x.className = 'close'; x.type = 'button'; x.textContent = '×';
   x.setAttribute('aria-label', 'Close source');
-  x.onclick = () => { box.classList.remove('show'); btn.classList.remove('active'); };
+  x.onclick = () => { box.classList.remove('show'); if (btn) btn.classList.remove('active'); };
   head.append(t, x); box.append(head);
   for (const [k, s] of exact) {
     const d = document.createElement('div'); d.className = 'src';
@@ -251,6 +328,378 @@ function showSource(label, btn) {
   box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+// ---- How the context was built: the path through the graph as a live force-directed graph (SVG, no library).
+const KINDS = {
+  vector:     { color: '#facc15', name: 'Found by vector search' },
+  named:      { color: '#fb923c', name: 'Chunk of an article named in the question' },
+  definition: { color: '#34d399', name: 'Definition (USES_TERM)' },
+  linked:     { color: '#f87171', name: 'Cross-referenced chunk (REFERS_TO)' },
+};
+const TYPES = {
+  question:   { color: '#a78bfa', r: 13, name: 'Your question' },
+  regulation: { color: '#f472b6', r: 12, name: 'Regulation' },
+  article:    { color: '#38bdf8', r: 9,  name: 'Article' },
+};
+const SVGNS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.append(e);
+  return e;
+};
+const cut = (s, n) => (s && s.length > n ? s.slice(0, n - 1) + '…' : s || '');
+
+function traceSteps(t, refused) {
+  const n = (f) => t.nodes.filter(f).length;
+  const e = (rel) => t.edges.filter(x => x.rel === rel);
+  const q = t.nodes.find(x => x.type === 'question');
+  const out = [];
+  const hits = n(x => x.kind === 'vector');
+  out.push(`Your question was turned into a vector and compared with every text chunk in the graph: the ${hits} closest were kept (best match ${q.score}).`);
+  if (refused) { out.push('The best match was not close enough, so the question was treated as off-topic and nothing was sent to the AI.'); return out; }
+  const named = e('MENTIONS').length;
+  if (named) out.push(`Your question names ${named} article${named > 1 ? 's' : ''}: ${n(x => x.kind === 'named')} of ${named > 1 ? 'their' : 'its'} chunks were added (PART_OF).`);
+  const defs = n(x => x.kind === 'definition');
+  if (e('USES_TERM').length) out.push(`The search results use defined terms: ${defs} definition${defs === 1 ? '' : 's'} added by following USES_TERM.`);
+  const refs = e('REFERS_TO').length, linked = n(x => x.kind === 'linked');
+  if (refs) out.push(`They refer to other articles: ${refs} REFERS_TO link${refs > 1 ? 's' : ''} followed, adding the best-matching chunk of each (${linked}).`);
+  out.push(`In total ${n(x => x.type === 'chunk' && x.in_context !== false)} chunks were sent to the AI as context, each with the lead-in of its paragraph (PART_OF).`);
+  return out;
+}
+
+// The trace holds the path that was followed. For the picture, each chunk also gets the Article and Regulation it
+// belongs to (PART_OF), as in the graph database: they become the hubs the chunks gather around.
+function withStructure(t) {
+  const nodes = t.nodes.map(n => ({ ...n })), edges = t.edges.map(e => ({ ...e }));
+  const ids = new Set(nodes.map(n => n.id));
+  const has = new Set(edges.map(e => `${e.from}|${e.rel}|${e.to}`));
+  const add = (n) => { if (!ids.has(n.id)) { ids.add(n.id); nodes.push(n); } };
+  const link = (from, rel, to) => {
+    const k = `${from}|${rel}|${to}`;
+    if (!has.has(k)) { has.add(k); edges.push({ from, rel, to, structure: true }); }
+  };
+  for (const n of [...nodes]) {
+    if (n.type !== 'chunk') continue;
+    const art = n.id.replace(/\(.*$/, '');
+    add({ id: 'A:' + art, type: 'article', label: art });
+    link(n.id, 'PART_OF', 'A:' + art);
+  }
+  for (const n of [...nodes]) {
+    if (n.type !== 'article') continue;
+    const reg = n.label.split(' Art.')[0];
+    add({ id: 'R:' + reg, type: 'regulation', label: reg });
+    link(n.id, 'PART_OF', 'R:' + reg);
+  }
+  return { nodes, edges };
+}
+
+const style = (n) => n.type === 'chunk'
+  ? { color: (KINDS[n.kind] || KINDS.vector).color, r: 6.5 }
+  : TYPES[n.type];
+
+let lastTrace = null, stopSim = null;
+$('trace').addEventListener('toggle', () => { if ($('trace').open && lastTrace) drawTrace(...lastTrace); });
+
+function renderTrace(t, refused) {
+  lastTrace = [t, refused];
+  drawTrace(t, refused);
+}
+
+function drawTrace(t, refused) {
+  const box = $('trace');
+  if (!t || !t.nodes || !t.nodes.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const inCtx = t.nodes.filter(n => n.type === 'chunk' && n.in_context !== false).length;
+  $('trace-sum').textContent = refused ? '· off-topic, nothing sent' : `· ${inCtx} chunks sent to the AI`;
+
+  const steps = $('trace-steps'); steps.textContent = '';
+  for (const s of traceSteps(t, refused)) { const li = document.createElement('li'); li.textContent = s; steps.append(li); }
+
+  const notes = $('trace-notes'); notes.textContent = '';
+  t.nodes.filter(n => n.note).forEach((n, i) => {
+    n._noteNo = i + 1;
+    const li = document.createElement('li'); const b = document.createElement('b');
+    b.textContent = `${i + 1} · ${n.type === 'question' ? 'Question' : n.label}: `; li.append(b, n.note); notes.append(li);
+  });
+
+  if (stopSim) stopSim();
+  if (!box.open) return;                                  // drawn when opened: it needs the panel's size
+  stopSim = forceGraph($('trace-graph'), withStructure(t));
+}
+
+function forceGraph(host, g) {
+  host.textContent = '';
+  const Wd = host.clientWidth || 760, Ht = host.clientHeight || 520;
+
+  // Legend inside the panel, bottom left.
+  const legend = document.createElement('div'); legend.className = 'g-legend';
+  const kinds = new Set(g.nodes.map(n => n.kind).filter(Boolean)), types = new Set(g.nodes.map(n => n.type));
+  const chip = (color, name) => { const s = document.createElement('span'); const i = document.createElement('i');
+                                  i.style.background = color; s.append(i, name); legend.append(s); };
+  for (const [k, v] of Object.entries(TYPES)) if (types.has(k)) chip(v.color, v.name);
+  for (const [k, v] of Object.entries(KINDS)) if (kinds.has(k)) chip(v.color, v.name);
+  const head = document.createElement('div'); head.className = 'g-head';
+  head.innerHTML = '<b>KNOWLEDGE GRAPH</b><span>drag nodes · scroll to zoom · click a chunk to read it</span>';
+  const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'g-reset'; reset.textContent = 'Fit';
+  const tip = document.createElement('div'); tip.className = 'g-tip';
+  host.append(head, reset, legend, tip);
+
+  const root = svg('svg', { width: '100%', height: '100%', role: 'img', 'aria-label': 'Path through the knowledge graph' });
+  host.prepend(root);
+  const defs = svg('defs', {}, root);
+  for (const [id, c] of [['arr', '#3b82f6'], ['arr-hot', '#93c5fd']]) {
+    const m = svg('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }, defs);
+    svg('path', { d: 'M0,0 L10,5 L0,10 z', fill: c }, m);
+  }
+  const view = svg('g', {}, root);
+  const edgeLayer = svg('g', {}, view), nodeLayer = svg('g', {}, view);
+
+  // Start positions: the question in the middle, then rings by distance from it.
+  const byId = {};
+  const ring = { question: 0, chunk: 1, article: 2, regulation: 3 };
+  g.nodes.forEach((n, i) => {
+    const a = (i / g.nodes.length) * Math.PI * 2, d = (n.type === 'chunk' ? 70 + 50 * (n.step || 1) : 90 * ring[n.type]);
+    Object.assign(n, { x: Wd / 2 + Math.cos(a) * d, y: Ht / 2 + Math.sin(a) * d, vx: 0, vy: 0 }, style(n));
+    byId[n.id] = n;
+  });
+  const edges = g.edges.filter(e => byId[e.from] && byId[e.to]).map(e => ({ ...e, a: byId[e.from], b: byId[e.to] }));
+
+  for (const e of edges) {
+    e.el = svg('line', { class: 'g-line' + (e.structure ? ' structure' : '') + (e.rel === 'SIMILAR' ? ' similar' : ''),
+                         'marker-end': 'url(#arr)' }, edgeLayer);
+    svg('title', {}, e.el).textContent = `${e.a.label} —${e.rel}${e.label && e.rel === 'SIMILAR' ? ' ' + e.label : ''}→ ${e.b.label}`;
+  }
+  for (const n of g.nodes) {
+    const clickable = n.type === 'chunk' && sources[n.id];
+    n.el = svg('g', { class: 'g-n' + (clickable ? ' click' : '') + (n.in_context === false ? ' out' : '') }, nodeLayer);
+    svg('circle', { r: n.r + 5, class: 'g-glow', fill: n.color }, n.el);
+    svg('circle', { r: n.r, fill: n.color, class: 'g-dot' }, n.el);
+    if (n._noteNo) {
+      svg('circle', { r: 6, cx: n.r + 3, cy: -n.r - 2, fill: '#fbbf24' }, n.el);
+      svg('text', { x: n.r + 3, y: -n.r + 1.5, 'text-anchor': 'middle', class: 'g-badge' }, n.el).textContent = n._noteNo;
+    }
+    const label = n.type === 'question' ? 'Your question' : n.label;
+    svg('text', { y: n.r + 13, 'text-anchor': 'middle', class: 'g-label' + (n.type !== 'chunk' ? ' hub' : '') }, n.el)
+      .textContent = cut(label, 22);
+    n.clickable = clickable;
+  }
+
+  // ---- forces: every pair repels, links pull to a rest length, a weak pull to the centre keeps it together.
+  const REST = { SIMILAR: 150, MENTIONS: 140, USES_TERM: 110, REFERS_TO: 120, PART_OF: 75 };
+  let alpha = 1, raf = 0, dragging = null;
+  function tick() {
+    const ns = g.nodes;
+    for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++) {
+      const a = ns[i], b = ns[j];
+      let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy || 1;
+      if (d2 > 250000) continue;
+      const f = (5000 / d2) * alpha, d = Math.sqrt(d2);
+      dx /= d; dy /= d;
+      a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f;
+    }
+    for (const e of edges) {
+      const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.hypot(dx, dy) || 1;
+      const k = (e.structure ? .05 : .08) * alpha * (d - REST[e.rel]) / d;
+      e.a.vx += dx * k; e.a.vy += dy * k; e.b.vx -= dx * k; e.b.vy -= dy * k;
+    }
+    for (const n of ns) {
+      if (n === dragging) { n.vx = n.vy = 0; continue; }
+      n.vx += (Wd / 2 - n.x) * .002 * alpha; n.vy += (Ht / 2 - n.y) * .002 * alpha;
+      n.vx *= .6; n.vy *= .6;
+      n.x += n.vx; n.y += n.vy;
+    }
+  }
+  function paint() {
+    for (const e of edges) {
+      const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.hypot(dx, dy) || 1;
+      const ux = dx / d, uy = dy / d;
+      e.el.setAttribute('x1', e.a.x + ux * e.a.r); e.el.setAttribute('y1', e.a.y + uy * e.a.r);
+      e.el.setAttribute('x2', e.b.x - ux * (e.b.r + 3)); e.el.setAttribute('y2', e.b.y - uy * (e.b.r + 3));
+    }
+    for (const n of g.nodes) n.el.setAttribute('transform', `translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`);
+  }
+  function loop() {
+    for (let i = 0; i < 2; i++) tick();
+    alpha *= .985;
+    paint();
+    if (alpha > .02 || dragging) raf = requestAnimationFrame(loop);
+    else { raf = 0; if (!fitted) { fit(); fitted = true; } }
+  }
+  const heat = (a = .4) => { alpha = Math.max(alpha, a); if (!raf) raf = requestAnimationFrame(loop); };
+
+  // ---- pan and zoom
+  let tx = 0, ty = 0, sc = 1, fitted = false;
+  const apply = () => view.setAttribute('transform', `translate(${tx},${ty}) scale(${sc})`);
+  function fit() {
+    const xs = g.nodes.map(n => n.x), ys = g.nodes.map(n => n.y);
+    const x0 = Math.min(...xs) - 50, x1 = Math.max(...xs) + 50, y0 = Math.min(...ys) - 25, y1 = Math.max(...ys) + 30;
+    const top = 150, bottom = legend.offsetHeight + 18, room = Ht - top - bottom;   // below the step caption, above the legend
+    sc = Math.min(1.3, Wd / (x1 - x0), room / (y1 - y0));
+    tx = (Wd - (x1 + x0) * sc) / 2; ty = top + (room - (y1 + y0) * sc) / 2;
+    view.style.transition = 'transform .4s'; apply();
+    setTimeout(() => { view.style.transition = ''; }, 450);
+  }
+  reset.onclick = fit;
+  root.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const r = root.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    const k = Math.exp(-ev.deltaY * .0015), ns = Math.min(4, Math.max(.3, sc * k));
+    tx = mx - (mx - tx) * ns / sc; ty = my - (my - ty) * ns / sc; sc = ns; apply();
+  }, { passive: false });
+  const toGraph = (ev) => { const r = root.getBoundingClientRect(); return [(ev.clientX - r.left - tx) / sc, (ev.clientY - r.top - ty) / sc]; };
+  let pan = null, moved = false;
+  root.addEventListener('pointerdown', (ev) => {
+    const el = ev.target.closest('.g-n'); moved = false;
+    root.setPointerCapture(ev.pointerId);
+    if (el) { dragging = g.nodes.find(n => n.el === el); heat(.3); }
+    else pan = [ev.clientX - tx, ev.clientY - ty];
+  });
+  root.addEventListener('pointermove', (ev) => {
+    if (dragging) { [dragging.x, dragging.y] = toGraph(ev); moved = true; heat(.3); }
+    else if (pan) { tx = ev.clientX - pan[0]; ty = ev.clientY - pan[1]; moved = true; apply(); }
+  });
+  root.addEventListener('pointerup', () => {
+    if (dragging && !moved && dragging.clickable) showSource(dragging.id, null);
+    dragging = null; pan = null;
+  });
+
+  // ---- hover: light up the node's links and neighbours, show a tooltip
+  const neighbours = (n) => new Set(edges.filter(e => e.a === n || e.b === n).flatMap(e => [e.a, e.b]));
+  for (const n of g.nodes) {
+    n.el.addEventListener('mouseenter', () => {
+      const near = neighbours(n);
+      root.classList.add('focus');
+      for (const m of g.nodes) m.el.classList.toggle('hot', near.has(m));
+      for (const e of edges) {
+        const hot = e.a === n || e.b === n;
+        e.el.classList.toggle('hot', hot); e.el.setAttribute('marker-end', hot ? 'url(#arr-hot)' : 'url(#arr)');
+      }
+      const kind = n.type === 'chunk' ? (KINDS[n.kind] || {}).name : TYPES[n.type].name;
+      const lines = [[n.type === 'question' ? 'Your question' : n.label, 'b'], [n.title, ''], [kind, 'k'],
+                     [n.type === 'question' ? `best match ${n.score} · cutoff ${n.cutoff}` : n.score ? `similarity ${n.score}` : '', ''],
+                     [n.note, 'n'], [n.in_context === false ? 'Not sent to the AI' : n.clickable ? 'Click to read the text sent to the AI' : '', 'k']];
+      tip.textContent = '';
+      for (const [txt, cls] of lines) if (txt) { const d = document.createElement('div'); d.className = cls; d.textContent = txt; tip.append(d); }
+      tip.classList.add('show');
+    });
+    n.el.addEventListener('mousemove', (ev) => {
+      const r = host.getBoundingClientRect();
+      tip.style.left = Math.min(ev.clientX - r.left + 14, r.width - 250) + 'px';
+      tip.style.top = (ev.clientY - r.top + 14) + 'px';
+    });
+    n.el.addEventListener('mouseleave', () => {
+      root.classList.remove('focus'); tip.classList.remove('show');
+      for (const m of g.nodes) m.el.classList.remove('hot');
+      for (const e of edges) { e.el.classList.remove('hot'); e.el.setAttribute('marker-end', 'url(#arr)'); }
+    });
+  }
+
+  // Settle the layout before showing it, then fit it to the panel; dragging a node wakes the forces again.
+  for (let i = 0; i < 400; i++) { tick(); alpha = Math.max(.02, alpha * .985); }
+  paint(); fit(); fitted = true;
+  const stopWalk = walkthrough(host, g, edges);
+  return () => { cancelAnimationFrame(raf); stopWalk(); };
+}
+
+// ---- The walk: replay, step by step, the order in which retrieval moved through the graph.
+function walkthrough(host, g, edges) {
+  const q = g.nodes.find(n => n.type === 'question');
+  const walk = edges.filter(e => !e.structure);
+  const into = (rel) => new Set(walk.filter(e => e.rel === rel).map(e => e.b));
+  const names = (ns, n = 3) => { const l = [...ns].map(x => x.label); return l.slice(0, n).join(', ') + (l.length > n ? ` and ${l.length - n} more` : ''); };
+  const stages = [{ title: 'Start', text: 'Your question is turned into a vector: 384 numbers that capture its meaning.', edges: [] }];
+
+  const sim = walk.filter(e => e.rel === 'SIMILAR');
+  stages.push({ title: 'Vector search', edges: sim,
+    text: `The vector is compared with every chunk in the graph. The ${sim.length} closest are picked: ` +
+          sim.map(e => `${e.b.label} (${e.label})`).join(', ') + '.' });
+  if (g.nodes.some(n => n.type === 'question' && n.note)) {
+    stages.push({ title: 'Too far away', final: true, edges: [], text: q.note });
+  } else {
+    const named = into('MENTIONS');
+    if (named.size) {
+      const e2 = walk.filter(e => e.rel === 'MENTIONS' || (e.rel === 'PART_OF' && named.has(e.b)));
+      const chunks = new Set(e2.filter(e => e.rel === 'PART_OF' && e.a.kind === 'named').map(e => e.a));
+      stages.push({ title: 'Articles you named', edges: e2,
+        text: `Your question names ${names(named)}. The walk goes to that Article node, then down its PART_OF links to its chunks, closest to the question first: ${chunks.size} added.` });
+    }
+    const uses = walk.filter(e => e.rel === 'USES_TERM');
+    if (uses.length) {
+      const defs = new Set(uses.map(e => e.b));
+      stages.push({ title: 'Definitions', edges: uses,
+        text: `From each search hit, the walk follows USES_TERM to the definitions of the terms it uses: ${names(defs, 4)}.` });
+    }
+    const refs = into('REFERS_TO');
+    if (refs.size) {
+      const e4 = walk.filter(e => e.rel === 'REFERS_TO' || (e.rel === 'PART_OF' && refs.has(e.b)));
+      const best = e4.filter(e => e.rel === 'PART_OF').map(e => e.a.label);
+      stages.push({ title: 'Cross-references', edges: e4,
+        text: `Hits that cite another article are followed along REFERS_TO to ${names(refs)}, then down PART_OF to that article's chunk closest to the question` +
+              (best.length ? `: ${best.join(', ')}.` : '. Its closest chunks were already in the context.') });
+    }
+    const ctx = g.nodes.filter(n => n.type === 'chunk' && n.in_context !== false);
+    stages.push({ title: 'Context', final: true, edges: [],
+      text: `Walk done: these ${ctx.length} chunks (ringed) are sent to the AI, each with the lead-in of its paragraph. The Article and Regulation hubs show where they sit in the law.` });
+  }
+
+  // When was each node and edge first reached?
+  for (const n of g.nodes) n.stage = Infinity;
+  for (const e of edges) e.stage = Infinity;
+  q.stage = 0;
+  stages.forEach((s, i) => s.edges.forEach(e => {
+    e.stage = Math.min(e.stage, i);
+    for (const n of [e.a, e.b]) n.stage = Math.min(n.stage, i);
+  }));
+
+  // Controls
+  const bar = document.createElement('div'); bar.className = 'g-walk';
+  const prev = document.createElement('button'), play = document.createElement('button'), next = document.createElement('button');
+  for (const b of [prev, play, next]) { b.type = 'button'; }
+  prev.textContent = '◀'; next.textContent = '▶'; prev.title = 'Previous step'; next.title = 'Next step';
+  const count = document.createElement('span'); count.className = 'g-count';
+  const cap = document.createElement('div'); cap.className = 'g-cap';
+  const capT = document.createElement('b'), capX = document.createElement('div');
+  cap.append(capT, capX);
+  bar.append(prev, play, next, count);
+  host.append(bar, cap);
+
+  const last = stages.length - 1;
+  let k = 0, timer = 0;
+  function show(i) {
+    k = Math.max(0, Math.min(last, i));
+    const s = stages[k], done = !!s.final;
+    host.classList.toggle('walking', !done);
+    for (const n of g.nodes) {
+      n.el.classList.toggle('dim', !done && n.stage > k);
+      n.el.classList.toggle('new', n.stage === k && k > 0);
+      n.el.classList.toggle('ctx', done && n.type === 'chunk' && n.in_context !== false);
+    }
+    for (const e of edges) {
+      const walked = e.stage <= k;
+      e.el.classList.toggle('dim', !done && !walked);
+      e.el.classList.toggle('walked', walked);
+      e.el.classList.toggle('new', e.stage === k);
+      e.el.classList.toggle('rev', e.rel === 'PART_OF');          // walked from the article down to the chunk
+      e.el.setAttribute('marker-end', walked ? 'url(#arr-hot)' : 'url(#arr)');
+    }
+    capT.textContent = `${k}. ${s.title}`.replace(/^0\. /, '');
+    capX.textContent = s.text;
+    count.textContent = `Step ${k} of ${last}`;
+    prev.disabled = k === 0; next.disabled = k === last;
+  }
+  const stop = () => { clearInterval(timer); timer = 0; play.textContent = '⏵ Replay'; };
+  function start() {
+    if (k === last) show(0);
+    play.textContent = '⏸ Pause';
+    timer = setInterval(() => { if (k >= last) stop(); else show(k + 1); }, 2600);
+  }
+  play.onclick = () => (timer ? stop() : start());
+  prev.onclick = () => { stop(); show(k - 1); };
+  next.onclick = () => { stop(); show(k + 1); };
+  show(0); start();
+  return stop;
+}
+
 function loading() {
   const out = $('answer');
   out.className = ''; out.innerHTML = '<div class="loading"><span class="dots"><span></span><span></span><span></span></span>Searching the law texts…</div>';
@@ -260,7 +709,7 @@ $('ask').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const q = $('q').value.trim();
   if (!q) return;
-  $('go').disabled = true; $('source').classList.remove('show');
+  $('go').disabled = true; $('source').classList.remove('show'); $('trace').hidden = true;
   $('result').classList.add('show'); loading();
   try {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) });
@@ -269,6 +718,7 @@ $('ask').addEventListener('submit', async (ev) => {
     sources = data.sources || {};
     render(data.answer);
     if (data.refused) $('answer').className = 'refused';
+    renderTrace(data.trace, data.refused);
     showVersions(data.versions);
     if (data.notice) $('notice').textContent = data.notice;
   } catch (e) {

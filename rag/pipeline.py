@@ -36,15 +36,56 @@ def named_articles(question, fallback_regulation):
     return found
 
 
+class Trace:
+    """The path through the graph that built the context, for the page to draw: nodes + edges, no text.
+
+    node:  {id, type: question|chunk|article, label, kind (chunk: vector|named|definition|linked), step, score,
+            title, in_context, note}
+    edge:  {from, to, rel: SIMILAR|MENTIONS|PART_OF|USES_TERM|REFERS_TO, label}
+    step:  0 question, 1 vector hits and named articles, 2 one hop away, 3 chunk of a cross-referenced article
+    """
+    def __init__(self):
+        self.nodes, self.edges, self._ids = [], [], set()
+
+    def node(self, nid, type_, label, step, **extra):
+        if nid not in self._ids:
+            self._ids.add(nid)
+            self.nodes.append({'id': nid, 'type': type_, 'label': label, 'step': step, **extra})
+        return nid
+
+    def chunk(self, c, kind, step, in_context=True):
+        return self.node(c['id'], 'chunk', c['id'], step, kind=kind, score=round(c.get('score') or 0, 3) or None,
+                         title=c.get('article_title') or '', in_context=in_context)
+
+    def article(self, art_id, step):
+        return self.node('A:' + art_id, 'article', art_id, step)
+
+    def edge(self, a, b, rel, label=''):
+        self.edges.append({'from': a, 'to': b, 'rel': rel, 'label': label})
+
+    def note(self, nid, text):
+        next(n for n in self.nodes if n['id'] == nid)['note'] = text
+
+    def to_dict(self):
+        return {'nodes': self.nodes, 'edges': self.edges}
+
+
 def retrieve(question, vector, store, cfg=Config()):
-    """Return (items, info). items == [] with info['refused'] when the question is off-topic."""
+    """Return (items, info). items == [] with info['refused'] when the question is off-topic.
+    info['trace'] is the graph path (Trace.to_dict) for the page."""
     hits = store.vector_search(vector, cfg.top_k)
     best = hits[0]['score'] if hits else 0.0
     named = [(a, p) for a, p in named_articles(question, hits[0]['regulation'] if hits else 'GDPR')
              if store.article_exists(a)] if cfg.use_named else []
     info = {'best_score': best, 'named': [a for a, _ in named], 'refused': False}
+    t = Trace()
+    q = t.node('Q', 'question', 'Your question', 0, score=round(best, 3), cutoff=cfg.cutoff)
+    info['trace'] = t.to_dict()
     if not named and best < cfg.cutoff:                       # item 3, skipped when an article is named (item 9)
         info['refused'] = True
+        for h in hits:                                        # show what was found, and that it was not close enough
+            t.edge(q, t.chunk(h, 'vector', 1, in_context=False), 'SIMILAR', f"{h['score']:.2f}")
+        t.note(q, f'Best match {best:.2f} is below the cutoff {cfg.cutoff:.2f}: off-topic, nothing sent to the AI.')
         return [], info
 
     items, seen = [], set()
@@ -53,27 +94,45 @@ def retrieve(question, vector, store, cfg=Config()):
         if node['id'] not in seen:                            # item 12: each node only once
             seen.add(node['id'])
             items.append({**node, 'kind': kind})
+            return True
+        return False
 
     for h in hits:
         add(h, 'vector')
+        t.edge(q, t.chunk(h, 'vector', 1), 'SIMILAR', f"{h['score']:.2f}")
     budget = cfg.named_char_cap
     for art, para in named:                                   # item 9: named articles, token cap, no duplicates
+        a = t.article(art, 1)
+        t.edge(q, a, 'MENTIONS', 'named in question')
         for c in store.article_chunks(art, vector, para):
             if c['id'] in seen:
+                t.edge(c['id'], a, 'PART_OF')
                 continue
             if len(c['text']) > budget:
+                t.note(a, 'More of this article left out: about 1,500 tokens per question for named articles.')
                 break
             budget -= len(c['text'])
             add(c, 'named')
+            t.edge(t.chunk(c, 'named', 2), a, 'PART_OF')
     for h in hits:                                            # item 11: one hop, from the vector hits only
         if cfg.use_definitions and h['terms']:
             for d in store.get_chunks(h['terms']):
-                add(d, 'definition')
-        if cfg.use_links and 0 < len(h['refs']) <= cfg.link_limit:
+                if add(d, 'definition'):
+                    t.chunk(d, 'definition', 2)
+                if d['id'] != h['id']:
+                    t.edge(h['id'], d['id'], 'USES_TERM')
+        if cfg.use_links and len(h['refs']) > cfg.link_limit:
+            t.note(h['id'], f"Refers to {len(h['refs'])} articles: more than {cfg.link_limit}, so none were followed.")
+        elif cfg.use_links and h['refs']:
             for art in h['refs']:
                 best_chunk = next((c for c in store.article_chunks(art, vector) if c['id'] not in seen), None)
+                a = t.article(art, 2)
+                t.edge(h['id'], a, 'REFERS_TO')
                 if best_chunk:
                     add(best_chunk, 'linked')
+                    t.edge(t.chunk(best_chunk, 'linked', 3), a, 'PART_OF')
+                else:
+                    t.note(a, 'Its closest chunks were already in the context.')
     info['items'] = [(i['id'], i['kind'], round(i['score'], 3)) for i in items]
     return items, info
 

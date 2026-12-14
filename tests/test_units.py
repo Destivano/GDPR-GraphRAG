@@ -122,6 +122,34 @@ def test_one_hop_link_limit_definitions_and_each_node_once():
     assert len(ids) == len(set(ids))
 
 
+def test_trace_records_the_graph_path():
+    defn = node('GDPR Art. 4(7)', 'GDPR Art. 4')
+    hits = [node('GDPR Art. 24(1)', 'GDPR Art. 24', .8, refs=['GDPR Art. 32'], terms=['GDPR Art. 4(7)']),
+            node('GDPR Art. 30(1)', 'GDPR Art. 30', .7, refs=[f'GDPR Art. {n}' for n in range(40, 45)], terms=['GDPR Art. 4(7)'])]
+    store = FakeStore(hits, by_article={'GDPR Art. 32': [node('GDPR Art. 32(1)', 'GDPR Art. 32', .6)],
+                                        'GDPR Art. 35': [node('GDPR Art. 35(1)', 'GDPR Art. 35', .5)]},
+                      chunks={'GDPR Art. 4(7)': defn})
+    items, info = P.retrieve('who is responsible under Article 35 GDPR?', [0], store, P.Config(link_limit=4))
+    t = info['trace']
+    nodes = {n['id']: n for n in t['nodes']}
+    edges = {(e['from'], e['rel'], e['to']) for e in t['edges']}
+    assert {i['id'] for i in items} <= set(nodes)                          # every context chunk is drawn
+    assert ('Q', 'SIMILAR', 'GDPR Art. 24(1)') in edges and nodes['GDPR Art. 24(1)']['step'] == 1
+    assert ('Q', 'MENTIONS', 'A:GDPR Art. 35') in edges and ('GDPR Art. 35(1)', 'PART_OF', 'A:GDPR Art. 35') in edges
+    assert ('GDPR Art. 24(1)', 'USES_TERM', 'GDPR Art. 4(7)') in edges
+    assert ('GDPR Art. 30(1)', 'USES_TERM', 'GDPR Art. 4(7)') in edges    # second path to an already-added node
+    assert ('GDPR Art. 24(1)', 'REFERS_TO', 'A:GDPR Art. 32') in edges and ('GDPR Art. 32(1)', 'PART_OF', 'A:GDPR Art. 32') in edges
+    assert nodes['GDPR Art. 32(1)']['step'] == 3 and nodes['GDPR Art. 4(7)']['kind'] == 'definition'
+    assert 'more than 4' in nodes['GDPR Art. 30(1)']['note'] and 'A:GDPR Art. 40' not in nodes
+    assert all('text' not in n for n in t['nodes'])                       # the path only: texts are in 'sources'
+
+
+def test_trace_when_refused():
+    _, info = P.retrieve('cake recipe', [0], FakeStore([node('GDPR Art. 1(1)', 'GDPR Art. 1', .45)]), P.Config(cutoff=.6))
+    nodes = {n['id']: n for n in info['trace']['nodes']}
+    assert 'below the cutoff' in nodes['Q']['note'] and nodes['GDPR Art. 1(1)']['in_context'] is False
+
+
 def test_named_articles_parsing():
     assert P.named_articles('What does Art. 6(2) AI Act say?', 'GDPR') == [('AI Act Art. 6', '2')]
     assert P.named_articles('Article 9 GDPR', 'AI Act') == [('GDPR Art. 9', None)]
@@ -200,6 +228,7 @@ def test_handler_answer_sources_notice_and_log(fake_backend, capsys):
     assert res['statusCode'] == 200 and not body['refused']
     assert body['sources']['GDPR Art. 35(1)']['article'] == 'GDPR Art. 35'
     assert body['notice'] == app.NOTICE and body['versions']['AI Act'] == '2026-07-27'
+    assert {n['id'] for n in body['trace']['nodes']} >= {'Q', 'GDPR Art. 35(1)'}
     log = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert log['request_id'] == 'r1' and log['tokens'] == 42 and log['chunks'][0][0] == 'GDPR Art. 35(1)'
     assert 'secret' not in json.dumps(log)                                      # item 17: no question text
