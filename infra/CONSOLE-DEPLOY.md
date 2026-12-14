@@ -86,6 +86,7 @@ bucket once step 6 is done.
 | `RATE_TABLE` | `graphrag-rate` |
 | `LLM_BASE_URL` | `https://api.commandcode.ai/provider/v1` |
 | `LLM_MODEL` | `Qwen/Qwen3.8-27B` |
+| `LLM_FALLBACK_MODEL` | `Qwen/Qwen3.8-Flash` (optional: this is the default; answers when `LLM_MODEL` fails) |
 
 6. **Configuration → Function URL → Create function URL**: auth type **NONE**. Expand *Additional settings* →
    **Configure CORS**: allow origin `https://<your-github-name>.github.io`, allow methods `GET` and `POST`,

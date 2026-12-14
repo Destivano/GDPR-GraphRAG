@@ -17,6 +17,7 @@ Environment variables:
     RATE_TABLE       DynamoDB table for the per-IP counter (not set: no rate limit, for local runs)
     LLM_BASE_URL     default https://api.commandcode.ai/provider/v1   (any OpenAI-compatible API)
     LLM_MODEL        default Qwen/Qwen3.8-27B
+    LLM_FALLBACK_MODEL  default Qwen/Qwen3.8-Flash: answers when LLM_MODEL fails (empty: no fallback)
     LLM_REASONING    reasoning_effort sent to reasoning models, default low (empty: not sent)
     MODEL_DIR        embedding model folder; default: model/ next to app.py (put there by scripts/package_lambda.py).
                      Missing locally: falls back to fastembed, which downloads the same model.
@@ -119,15 +120,50 @@ def over_rate_limit(ip):
 
 
 # ------------------------------------------------------------------ LLM
+PRIMARY_TIMEOUT, FALLBACK_TIMEOUT = 25, 30   # seconds; both fit in the Lambda's 1 minute
+PRIMARY_PAUSE = 300                            # after a primary failure, go straight to the fallback for 5 minutes
+_primary_down_until = 0.0
+last_model = None                              # the model that wrote the last answer (logged)
+
+
+def models():
+    """[primary, fallback]: LLM_MODEL first, then LLM_FALLBACK_MODEL if it is set and different."""
+    primary = os.environ.get('LLM_MODEL', 'Qwen/Qwen3.8-27B')
+    fallback = os.environ.get('LLM_FALLBACK_MODEL', 'Qwen/Qwen3.8-Flash')
+    return [primary] + ([fallback] if fallback and fallback != primary else [])
+
+
 def call_llm(messages):
-    """Return (text, tokens used)."""
+    """Return (text, tokens used). Tries the primary model, then the fallback model if the primary fails
+    (provider error, timeout, empty answer). A failed primary is skipped for PRIMARY_PAUSE seconds in this
+    warm Lambda, so visitors do not each wait for it to time out."""
+    global _primary_down_until, last_model
+    chain = models()
+    if len(chain) > 1 and time.time() < _primary_down_until:
+        chain = chain[1:]
+    error = None
+    for i, model in enumerate(chain):
+        try:
+            text, tokens = _call_model(model, messages, PRIMARY_TIMEOUT if i == 0 and len(chain) > 1 else FALLBACK_TIMEOUT)
+            last_model = model
+            return text, tokens
+        except (urllib.error.URLError, TimeoutError, EmptyAnswer) as e:
+            error = e
+            print(json.dumps({'warning': 'llm model failed', 'model': model, 'type': type(e).__name__,
+                              'status': getattr(e, 'code', None)}), flush=True)
+            if model == models()[0]:
+                _primary_down_until = time.time() + PRIMARY_PAUSE
+    raise error
+
+
+def _call_model(model, messages, timeout):
     base = os.environ.get('LLM_BASE_URL', 'https://api.commandcode.ai/provider/v1').rstrip('/')
     req = urllib.request.Request(
         base + '/chat/completions',
-        data=json.dumps(llm_body(messages)).encode(),
+        data=json.dumps(llm_body(messages, model)).encode(),
         headers={'Authorization': 'Bearer ' + secrets()['LLM_API_KEY'], 'Content-Type': 'application/json',
                  'User-Agent': 'graphrag-eu-law/1.0'})
-    with urllib.request.urlopen(req, timeout=45) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         data = json.loads(r.read())
     choice = data['choices'][0]
     text = (choice['message'].get('content') or '').strip()
@@ -136,9 +172,8 @@ def call_llm(messages):
     return text, data.get('usage', {}).get('total_tokens', 0)
 
 
-def llm_body(messages):
-    body = {'model': os.environ.get('LLM_MODEL', 'Qwen/Qwen3.8-27B'), 'messages': messages,
-            'max_tokens': MAX_TOKENS, 'temperature': 0}
+def llm_body(messages, model=None):
+    body = {'model': model or models()[0], 'messages': messages, 'max_tokens': MAX_TOKENS, 'temperature': 0}
     effort = os.environ.get('LLM_REASONING', 'low')
     if effort:
         body['reasoning_effort'] = effort
@@ -174,7 +209,7 @@ def answer(question, request_id='local'):
         text, report = OFF_TOPIC_REPLY, {'unknown': [], 'retried': False, 'dropped': False, 'tokens': 0}
     else:
         text, report = generate(build_messages(question, items), {i['id'] for i in items})
-    log.update(citations_unknown=report['unknown'], retried=report['retried'], dropped=report['dropped'],
+    log.update(model=None if info['refused'] else last_model, citations_unknown=report['unknown'], retried=report['retried'], dropped=report['dropped'],
                tokens=report['tokens'], ms=int((time.time() - t0) * 1000))
     print(json.dumps(log), flush=True)                               # item 17: no question text in the logs
     sources = {i['id']: {'article': i['article_id'], 'title': i.get('article_title') or '',

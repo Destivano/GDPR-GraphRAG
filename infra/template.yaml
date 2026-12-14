@@ -27,6 +27,10 @@ Parameters:
   LlmModel:
     Type: String
     Default: Qwen/Qwen3.8-27B
+  LlmFallbackModel:
+    Type: String
+    Default: Qwen/Qwen3.8-Flash
+    Description: Answers when LlmModel fails (empty = no fallback)
 
 Resources:
   # item 2: per-IP counter; items expire by themselves (TTL), pay per request = free tier
@@ -88,6 +92,7 @@ Resources:
           RATE_TABLE: !Ref RateTable
           LLM_BASE_URL: !Ref LlmBaseUrl
           LLM_MODEL: !Ref LlmModel
+          LLM_FALLBACK_MODEL: !Ref LlmFallbackModel
 
   # items 2 + 3: CORS lets only the GitHub Pages site call it from a browser
   FunctionUrl:

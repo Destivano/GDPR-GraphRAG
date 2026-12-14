@@ -276,6 +276,59 @@ def test_handler_empty_llm_answer_returns_503(fake_backend, monkeypatch):
     assert app.handler(post('DPIA?'), None)['statusCode'] == 503
 
 
+@pytest.fixture
+def llm_calls(monkeypatch):
+    """Fake provider: models listed in `fail` raise their error; others answer with their own name."""
+    import urllib.error
+    calls, fail = [], {}
+
+    def fake(model, messages, timeout):
+        calls.append((model, timeout))
+        if model in fail:
+            raise fail[model]
+        return f'answer from {model}', 7
+    monkeypatch.setattr(app, '_call_model', fake)
+    monkeypatch.setattr(app, '_primary_down_until', 0.0)
+    monkeypatch.delenv('LLM_MODEL', raising=False)
+    monkeypatch.delenv('LLM_FALLBACK_MODEL', raising=False)
+    return calls, fail, urllib.error
+
+
+def test_llm_primary_answers(llm_calls):
+    calls, _, _ = llm_calls
+    assert app.call_llm([]) == ('answer from Qwen/Qwen3.8-27B', 7)
+    assert [m for m, _ in calls] == ['Qwen/Qwen3.8-27B'] and app.last_model == 'Qwen/Qwen3.8-27B'
+
+
+@pytest.mark.parametrize('error', ['http404', 'timeout', 'empty'])
+def test_llm_fallback_when_primary_fails(llm_calls, error):
+    calls, fail, urlerr = llm_calls
+    fail['Qwen/Qwen3.8-27B'] = {'http404': urlerr.HTTPError('u', 404, 'rejected', {}, None),
+                                'timeout': TimeoutError(), 'empty': app.EmptyAnswer('length')}[error]
+    assert app.call_llm([])[0] == 'answer from Qwen/Qwen3.8-Flash'
+    assert [m for m, _ in calls] == ['Qwen/Qwen3.8-27B', 'Qwen/Qwen3.8-Flash'] and app.last_model == 'Qwen/Qwen3.8-Flash'
+    calls.clear()
+    app.call_llm([])                                                   # primary skipped for a while: no second wait
+    assert [m for m, _ in calls] == ['Qwen/Qwen3.8-Flash']
+
+
+def test_llm_both_fail_raises(llm_calls):            # the handler turns this into a 503 (test above)
+    calls, fail, urlerr = llm_calls
+    fail['Qwen/Qwen3.8-27B'] = fail['Qwen/Qwen3.8-Flash'] = urlerr.HTTPError('u', 503, 'down', {}, None)
+    with pytest.raises(urlerr.HTTPError):
+        app.call_llm([])
+    assert [m for m, _ in calls] == ['Qwen/Qwen3.8-27B', 'Qwen/Qwen3.8-Flash']
+
+
+def test_llm_fallback_can_be_turned_off(llm_calls, monkeypatch):
+    calls, fail, _ = llm_calls
+    monkeypatch.setenv('LLM_FALLBACK_MODEL', '')
+    fail['Qwen/Qwen3.8-27B'] = TimeoutError()
+    with pytest.raises(TimeoutError):
+        app.call_llm([])
+    assert [m for m, _ in calls] == ['Qwen/Qwen3.8-27B']
+
+
 def test_llm_body_sends_reasoning_effort(monkeypatch):
     monkeypatch.delenv('LLM_REASONING', raising=False)
     assert app.llm_body([])['reasoning_effort'] == 'low'

@@ -36,7 +36,7 @@ Chunk nodes → find cross-references (`REFERS_TO`) and defined terms (`USES_TER
 |---|---|
 | Graph database | Neo4j AuraDB Free (vector index + Cypher) |
 | Embeddings | `bge-small-en-v1.5` (ONNX, runs inside the Lambda: no embedding API) |
-| LLM | Any OpenAI-compatible API; set up for Command Code with Qwen |
+| LLM | Any OpenAI-compatible API; set up for Command Code: Qwen3.8-27B, with Qwen3.8-Flash as fallback if it fails |
 | Back end | AWS Lambda (Python 3.12) with a function URL, DynamoDB (rate limit), SSM Parameter Store (secrets), CloudWatch |
 | Front end | One static HTML page on GitHub Pages |
 | Infrastructure | CloudFormation template or step-by-step console guide |
