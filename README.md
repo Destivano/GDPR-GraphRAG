@@ -15,7 +15,9 @@ links and give the LLM the definitions and referenced articles too.
 
 ## Architecture
 
-![Architecture](docs/architecture.png)
+[![Architecture: click to open the full-size image](docs/architecture.png)](docs/architecture.png)
+
+Click the diagram to open it full size (7725 × 3690 px), or open the [vector version](docs/architecture.svg), which stays sharp at any zoom.
 
 **Offline, run once:** download the consolidated texts from EUR-Lex → split into Regulation / Article / Paragraph /
 Chunk nodes → find cross-references (`REFERS_TO`) and defined terms (`USES_TERM`) → embed each chunk → load into Neo4j.
