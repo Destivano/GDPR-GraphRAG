@@ -160,7 +160,12 @@
   .notes li { margin: 3px 0; }
   .notes b { color: var(--ink); font-weight: 600; }
 
-  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 0 20px 32px; }
+  .arch { margin-top: 20px; padding: 24px 28px; }
+  .arch p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+  .arch img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px;
+              background: #fff; cursor: zoom-in; }
+  .arch .arch-hint { margin: 8px 0 0; font-size: .78rem; text-align: center; }
+  footer { margin-top: 20px; text-align: center; color: var(--muted); font-size: .8rem; padding: 0 20px 32px; }
   @media (max-width: 560px) {
     form { flex-direction: column; } button.go { padding: 12px; }
     .meta { flex-direction: column; align-items: flex-start; } #result { padding: 20px; }
@@ -211,6 +216,17 @@
         <ul class="notes" id="trace-notes"></ul>
       </details>
       <div id="source"></div>
+    </section>
+
+    <section class="card arch">
+      <div class="result-head">How it works</div>
+      <p>Offline, the two regulations are split into articles, paragraphs and chunks, linked by their cross-references
+         and defined terms, embedded, and loaded into a Neo4j graph. Online, each question is answered by one AWS Lambda
+         function: vector search, one hop through the graph, then an LLM that must cite every sentence.</p>
+      <a href="architecture.svg" target="_blank" rel="noopener" title="Open the full-size diagram">
+        <img src="architecture.svg" alt="Architecture: GitHub Pages, AWS Lambda in Paris, Neo4j AuraDB and the LLM; offline graph building" loading="lazy">
+      </a>
+      <p class="arch-hint">Click the diagram to open it full size.</p>
     </section>
   </div>
 </main>
